@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CustomWeb — Guía del compilador</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('cw-theme');
+                if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body class="page-guide">
+    <header class="guide-header">
+        <div class="guide-header-inner">
+            <a href="index.html" class="nav-back-link">← Inicio</a>
+            <div class="theme-toolbar" role="group" aria-label="Tema de la interfaz">
+                <button type="button" id="theme-dark" class="theme-btn" aria-pressed="true">Oscuro</button>
+                <button type="button" id="theme-light" class="theme-btn" aria-pressed="false">Claro</button>
+            </div>
+        </div>
+    </header>
+
+    <article class="guide-article">
+        <h1 class="guide-article-title">Guía del compilador CustomWeb</h1>
+        <p class="guide-intro">
+            Esta guía describe el compilador <strong>CustomWeb</strong>: cómo el código recorre el analizador léxico,
+            el sintáctico (generación del AST) y el semántico, y cómo se refleja todo en la interfaz del IDE
+            (<a href="compiler.html">compiler.html</a>).
+        </p>
+
+        <section class="guide-section" id="flujo">
+            <h2>Flujo general</h2>
+            <p>
+                El código fuente atraviesa, en orden, el <strong>analizador léxico</strong>, el <strong>sintáctico</strong>
+                (construcción del AST) y el <strong>semántico</strong> (coherencia de macros, <code>apply</code> y advertencias de contenido).
+                Más adelante en un compilador completo vendrían generación intermedia, optimización y código objeto;
+                aquí el alcance llega hasta la validación semántica y la vista previa visual.
+            </p>
+        </section>
+
+        <section class="guide-section" id="fase-lexica">
+            <h2>Fase 1 — Analizador léxico</h2>
+            <p>
+                <strong>Qué hace.</strong> Lee el programa como una cadena de caracteres y lo divide en <strong>tokens</strong>:
+                unidades con significado mínimo (identificadores, palabras reservadas, operadores, literales, delimitadores, etc.).
+            </p>
+            <p>
+                <strong>Cómo funciona en CustomWeb.</strong> El módulo <code>lexer.js</code> recorre el texto de izquierda a derecha,
+                salta espacios y saltos de línea, aplica reglas por prioridad (expresiones regulares) y asigna a cada lexema una
+                <em>categoría</em> para la interfaz y un <em>kind</em> para el parser (por ejemplo <code>MACRO_ID</code>, <code>KW_TITLE</code>).
+                Si un carácter no pertenece al alfabeto del lenguaje, se genera un token de error léxico.
+            </p>
+            <p>
+                <strong>Qué ves en la app.</strong> En la pestaña <strong>Tokens</strong>: cantidad de tokens, línea de cada uno,
+                tabla detallada y vista en colores. Eso corresponde directamente a la salida del analizador léxico.
+            </p>
+        </section>
+
+        <section class="guide-section" id="fase-sintactica">
+            <h2>Fase 2 — Analizador sintáctico</h2>
+            <p>
+                <strong>Qué hace.</strong> Toma la secuencia de tokens y comprueba si cumple la <strong>gramática</strong> del lenguaje:
+                orden válido de construcciones (macros, <code>apply</code>, bloques <code>Title</code>, encabezados, listas, expresiones en el valor de una macro, etc.).
+            </p>
+            <p>
+                <strong>Cómo funciona en CustomWeb.</strong> El módulo <code>parser.js</code> implementa un parser por
+                <strong>descenso recursivo</strong>: funciones que reconocen cada regla (declaración, expresión, título, imagen…)
+                y construyen un <strong>AST</strong> (árbol sintáctico abstracto). Si el token actual no encaja con lo esperado,
+                se registra un error sintáctico con número de línea.
+            </p>
+            <p>
+                <strong>Qué ves en la app.</strong> Tras pulsar <strong>Run</strong>, la pestaña <strong>AST</strong> muestra el árbol
+                en texto si no hay errores sintácticos; la pestaña <strong>Errores</strong> agrupa fallos y advertencias de las tres fases.
+            </p>
+        </section>
+
+        <section class="guide-section" id="fase-semantica">
+            <h2>Fase 3 — Analizador semántico</h2>
+            <p>
+                <strong>Qué hace.</strong> Trabaja sobre el AST (y sobre tablas auxiliares) para dar <strong>significado</strong>:
+                comprobar que los identificadores existan donde deben, que los tipos o contextos sean coherentes, rellenar la tabla de símbolos con información útil para generar código o ejecutar, detectar usos incorrectos de macros, etc.
+            </p>
+            <p>
+                <strong>Cómo está implementado en CustomWeb.</strong> El módulo <code>semantic.js</code> recorre el AST: comprueba que cada
+                <code>apply $x</code> y cada <code>$ref</code> en expresiones de macro apunte a una macro declarada; emite advertencias por
+                bloques vacíos (<code>Title</code>, <code>Link</code>, <code>Image</code>, encabezados, ítems de lista) y por redeclaración de macro.
+                La tabla de símbolos en la pestaña <strong>Tokens</strong> se marca como <em>Validado</em> o <em>Error semántico</em> según el resultado.
+            </p>
+            <p>
+                <strong>Resumen.</strong> Léxico = “¿qué trozos hay?” · Sintáctico = “¿están bien ordenados?” · Semántico = “¿tiene sentido en el lenguaje?”
+            </p>
+        </section>
+
+        <section class="guide-section" id="modulos">
+            <h2>Archivos del proyecto (referencia rápida)</h2>
+            <ul class="guide-module-list">
+                <li><code>js/lexer.js</code> — analizador léxico</li>
+                <li><code>js/parser.js</code> — analizador sintáctico y formato del AST</li>
+                <li><code>js/semantic.js</code> — analizador semántico sobre el AST</li>
+                <li><code>js/symbol-table.js</code> — tabla de símbolos (macros)</li>
+                <li><code>js/ui-compile.js</code> — Run: encadena léxico, sintaxis y semántica; actualiza pestañas</li>
+                <li><code>compiler.html</code> — interfaz del compilador</li>
+            </ul>
+        </section>
+
+        <footer class="guide-footer-cta">
+            <a href="compiler.html" class="landing-btn landing-btn-primary landing-btn-large">Start</a>
+        </footer>
+    </article>
+
+    <script type="module">
+        import { initThemeControls } from './js/theme.js';
+        import { initGuideTitleAnimations } from './js/guide-titles.js';
+        initThemeControls();
+        initGuideTitleAnimations();
+    </script>
+</body>
+</html>

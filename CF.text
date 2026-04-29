@@ -1,0 +1,12 @@
+$tema_oscuro : black ;
+$ancho_lienzo : 800 ;
+
+Title [Bienvenida a CustomWeb]
+# Portada Principal
+## Generador de Imágenes Dinámico
+
+Image (logo.png)
+* Elemento de lista 1
+- Elemento de lista 2
+
+apply $tema_oscuro ;

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CustomWeb — Compilador</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('cw-theme');
+                if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="app-header-inner">
+            <div class="app-brand">
+                <a href="index.html" class="nav-back-link" title="Volver al inicio">← Inicio</a>
+                <h1>CustomWeb Compiler</h1>
+                <p>Analizador léxico, sintáctico y semántico</p>
+            </div>
+            <div class="theme-toolbar" role="group" aria-label="Tema de la interfaz">
+                <button type="button" id="theme-dark" class="theme-btn" aria-pressed="true">Oscuro</button>
+                <button type="button" id="theme-light" class="theme-btn" aria-pressed="false">Claro</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <div class="column-left">
+            <label class="field-label" for="input">Código fuente</label>
+            <div class="editor-shell">
+                <div class="line-gutter" id="line-gutter" aria-hidden="true"><span>1</span></div>
+                <textarea id="input" spellcheck="false" placeholder="$mi_macro : valor ;&#10;Title [Título]&#10;# Encabezado"></textarea>
+            </div>
+
+            <div class="toolbar">
+                <button type="button" id="btn-run" class="btn-run" title="Ejecutar análisis completo">
+                    <span class="btn-run-icon" aria-hidden="true">▶</span> Run
+                </button>
+                <div class="toolbar-templates">
+                    <button type="button" class="btn-template" data-template="hola">Hola Mundo</button>
+                    <button type="button" class="btn-template" data-template="variables">Variables</button>
+                    <button type="button" class="btn-template" data-template="macros">Macros y bloques</button>
+                </div>
+            </div>
+
+            <section class="console-section" aria-label="Salida">
+                <h2 class="console-title"><span class="console-prompt">&gt;_</span> Output</h2>
+                <pre id="console-output" class="console-box">// La salida del análisis aparecerá aquí al pulsar Run…</pre>
+            </section>
+        </div>
+
+        <div class="column-right">
+            <div class="tabs" role="tablist" aria-label="Resultados del compilador">
+                <button type="button" class="tab-btn" role="tab" data-tab="errors" aria-selected="false" id="tab-btn-errors">
+                    <span class="tab-icon" aria-hidden="true">⚠</span> Errores
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="tokens" aria-selected="false" id="tab-btn-tokens">
+                    <span class="tab-icon" aria-hidden="true">[ ]</span> Tokens
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="ast" aria-selected="false" id="tab-btn-ast">
+                    <span class="tab-icon" aria-hidden="true">▤</span> AST
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="semantic" aria-selected="false" id="tab-btn-semantic">
+                    <span class="tab-icon" aria-hidden="true">◈</span> Semántico
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-tab="preview" aria-selected="false" id="tab-btn-preview">
+                    <span class="tab-icon" aria-hidden="true">🖼</span> Imagen
+                </button>
+                <button type="button" class="tab-btn tab-active" role="tab" data-tab="guia" aria-selected="true" id="tab-btn-guia">
+                    <span class="tab-icon" aria-hidden="true">📖</span> Guía
+                </button>
+            </div>
+
+            <div class="tab-panels">
+                <div class="tab-panel" id="panel-errors-wrap" data-panel="errors" role="tabpanel" aria-labelledby="tab-btn-errors">
+                    <pre id="panel-errors" class="panel-pre panel-state-muted">Ejecuta Run para ver errores o advertencias (léxico, sintaxis y semántica).</pre>
+                </div>
+                <div class="tab-panel" id="panel-tokens-wrap" data-panel="tokens" role="tabpanel" aria-labelledby="tab-btn-tokens">
+                    <div id="tokens-summary" class="tokens-summary" aria-live="polite">
+                        Ejecuta <strong>Run</strong> para ver el conteo y el detalle por línea.
+                    </div>
+                    <div class="tokens-table-scroll">
+                        <table class="tokens-meta-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Línea</th>
+                                    <th scope="col">Categoría</th>
+                                    <th scope="col">Lexema</th>
+                                    <th scope="col">Kind (parser)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tokens-table-body"></tbody>
+                        </table>
+                    </div>
+                    <h3 class="subpanel-title">Vista en etiquetas (colores)</h3>
+                    <div id="tokens-stream" class="token-display token-display--tab"></div>
+                    <h3 class="subpanel-title">Tabla de símbolos</h3>
+                    <div class="table-container table-container--compact">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Identificador</th>
+                                    <th>Tipo</th>
+                                    <th>Ámbito</th>
+                                    <th>Línea</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="symbol-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-panel" id="panel-ast-wrap" data-panel="ast" role="tabpanel" aria-labelledby="tab-btn-ast">
+                    <pre id="panel-ast" class="panel-pre panel-state-muted">El árbol sintáctico se mostrará aquí tras un análisis sin errores.</pre>
+                </div>
+                <div class="tab-panel" id="panel-semantic-wrap" data-panel="semantic" role="tabpanel" aria-labelledby="tab-btn-semantic">
+                    <pre id="panel-semantic" class="panel-pre panel-state-muted">Tras Run sin errores léxicos ni sintácticos aparecerá el informe del analizador semántico.</pre>
+                </div>
+                <div class="tab-panel" id="panel-preview-wrap" data-panel="preview" role="tabpanel" aria-labelledby="tab-btn-preview">
+                    <div class="preview-panel-toolbar">
+                        <button type="button" id="btn-export-png" class="btn-export-png">Descargar PNG</button>
+                    </div>
+                    <p class="preview-panel-hint">
+                        La vista previa se <strong>actualiza sola al escribir</strong> (unos 300 ms de pausa) cuando el código no tiene errores graves; también puedes usar <strong>Run</strong>.
+                        Hace falta pasar léxico, sintaxis y semántica sin errores (las advertencias semánticas no bloquean la imagen).
+                        <code>apply $macro</code> puede cambiar el fondo si la macro es un color conocido (<em>oscuro</em>, <em>midnight</em>, <em>#hex</em>, etc.).
+                        Para <code>Image</code>, usa una <strong>URL pública</strong> si quieres que la foto salga en el PNG.
+                    </p>
+                    <div id="preview-export-wrap" class="preview-export-wrap">
+                        <div id="preview-capture-root" class="preview-capture-root">
+                            <p class="cw-preview-empty">Escribe código válido o pulsa <strong>Run</strong>; la vista previa se genera automáticamente.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-panel panel-active" id="panel-guia-wrap" data-panel="guia" role="tabpanel" aria-labelledby="tab-btn-guia">
+                    <div class="guide-content">
+                        <h2 class="guide-heading">📖 Guía rápida en el IDE</h2>
+                        <p class="guide-lead">La <a href="guia.html">guía completa</a> del compilador y las tres fases está en la página <strong>Guía</strong> del sitio.</p>
+                        <h3 class="guide-sub">¿Cómo usar el compilador?</h3>
+                        <ol class="guide-list">
+                            <li>Escribe o pega código CustomWeb en <strong>Código fuente</strong>.</li>
+                            <li>Pulsa <strong>Run</strong> para ejecutar léxico, sintaxis y semántica en secuencia.</li>
+                            <li>Revisa <strong>Errores</strong> y <strong>Semántico</strong>; sin fallos graves, abre <strong>AST</strong>.</li>
+                            <li>En <strong>Tokens</strong> verás el flujo de tokens y la tabla de macros (<code>$id</code>), con estado <em>Validado</em> si la semántica pasó sin errores.</li>
+                            <li>En <strong>Imagen</strong> puedes ver el documento como tarjeta y <strong>descargar PNG</strong> (requiere semántica sin errores).</li>
+                            <li>Plantillas: <strong>Hola Mundo</strong>, <strong>Variables</strong>, <strong>Macros y bloques</strong>.</li>
+                        </ol>
+                        <h3 class="guide-sub">Elementos del lenguaje</h3>
+                        <div class="guide-cmd">
+                            <code>$nombre : valor ;</code>
+                            <span class="guide-cmd-desc">Declaración de macro</span>
+                        </div>
+                        <div class="guide-cmd">
+                            <code>apply $nombre ;</code>
+                            <span class="guide-cmd-desc">Aplicar una macro</span>
+                        </div>
+                        <div class="guide-cmd">
+                            <code>Title [texto]</code>
+                            <span class="guide-cmd-desc">Título con corchetes</span>
+                        </div>
+                        <div class="guide-cmd">
+                            <code>Image (archivo.png)</code>
+                            <span class="guide-cmd-desc">Imagen</span>
+                        </div>
+                        <div class="guide-cmd">
+                            <code># Encabezado</code>
+                            <span class="guide-cmd-desc">Encabezado tipo markdown</span>
+                        </div>
+                        <div class="guide-cmd">
+                            <code>* ítem de lista</code>
+                            <span class="guide-cmd-desc">Lista (asterisco + espacio al inicio de línea)</span>
+                        </div>
+                        <h3 class="guide-sub">Operadores (en el valor de una macro)</h3>
+                        <div class="guide-ops">
+                            <span class="guide-op-chip">+ − * /</span>
+                            <span class="guide-op-label">Aritméticos</span>
+                        </div>
+                        <div class="guide-ops">
+                            <span class="guide-op-chip">( )</span>
+                            <span class="guide-op-label">Agrupación</span>
+                        </div>
+                        <div class="guide-ops">
+                            <span class="guide-op-chip">:</span>
+                            <span class="guide-op-label">Asignación en macro</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

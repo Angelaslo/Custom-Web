@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CustomWeb</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('cw-theme');
+                if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body class="page-landing">
+    <div class="landing-topbar">
+        <div class="theme-toolbar" role="group" aria-label="Tema de la interfaz">
+            <button type="button" id="theme-dark" class="theme-btn" aria-pressed="true">Oscuro</button>
+            <button type="button" id="theme-light" class="theme-btn" aria-pressed="false">Claro</button>
+        </div>
+    </div>
+
+    <main class="landing">
+        <p class="landing-kicker">Proyecto compiladores</p>
+        <h1 class="landing-title">CustomWeb</h1>
+        <p class="landing-tagline">
+            Un compilador educativo para un lenguaje de marcado ligero: análisis léxico, sintáctico y semántico integrados.
+        </p>
+        <div class="landing-actions">
+            <a href="compiler.html" class="landing-btn landing-btn-primary">Start</a>
+            <a href="guia.html" class="landing-btn landing-btn-secondary">Guide</a>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initThemeControls } from './js/theme.js';
+        initThemeControls();
+    </script>
+</body>
+</html>
