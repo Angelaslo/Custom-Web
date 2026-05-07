@@ -33,9 +33,39 @@ export function parseTokens(tokens) {
         return advance();
     }
 
+    /** Lee tokens como texto libre hasta encontrar un kind de parada. */
+    function readTextUntil(...stopKinds) {
+        const parts = [];
+        while (!stopKinds.includes(peek().kind) && peek().kind !== 'EOF') {
+            parts.push(advance().lexeme);
+        }
+        if (!parts.length) return null;
+        return parts.join('').replace(/\s+/g, ' ').trim() || null;
+    }
+
+    /** Lee tokens como texto en la misma línea (LITERAL y OP_MINUS como guion). */
+    function readTextOnLine(line) {
+        const parts = [];
+        while (peek().line === line && peek().kind !== 'EOF' &&
+               (peek().kind === 'LITERAL' || peek().kind === 'OP_MINUS')) {
+            parts.push(advance().lexeme);
+        }
+        if (!parts.length) return null;
+        return parts.join('').replace(/\s+/g, ' ').trim() || null;
+    }
+
     /* Expresiones en macros: precedencia * / sobre + - */
     function parseFactor() {
         const t = peek();
+        if (t.kind === 'OP_MINUS') {
+            advance();
+            const operand = parseFactor();
+            if (!operand) {
+                errs.push({ line: t.line, message: 'Falta operando después de -' });
+                return null;
+            }
+            return { type: 'BinaryExpr', op: '-', left: { type: 'Literal', value: '0', line: t.line }, right: operand };
+        }
         if (t.kind === 'LITERAL') {
             advance();
             return { type: 'Literal', value: t.lexeme.trim(), line: t.line };
@@ -100,12 +130,7 @@ export function parseTokens(tokens) {
 
     function parseBracketContent() {
         expect('LBRACK');
-        const t = peek();
-        let inner = null;
-        if (t.kind === 'LITERAL') {
-            advance();
-            inner = t.lexeme.trim();
-        }
+        const inner = readTextUntil('RBRACK');
         expect('RBRACK');
         return inner;
     }
@@ -125,12 +150,7 @@ export function parseTokens(tokens) {
     function parseImageBlock() {
         const kw = expect('KW_IMAGE');
         expect('LPAREN');
-        const t = peek();
-        let inner = null;
-        if (t.kind === 'LITERAL' || t.kind === 'MACRO_ID') {
-            advance();
-            inner = t.lexeme.trim();
-        }
+        const inner = readTextUntil('RPAREN');
         expect('RPAREN');
         return { type: 'Image', path: inner, line: kw?.line };
     }
@@ -143,24 +163,14 @@ export function parseTokens(tokens) {
             advance();
             level++;
         }
-        const t = peek();
-        let text = null;
-        if (t.kind === 'LITERAL') {
-            advance();
-            text = t.lexeme.trim();
-        }
+        const text = readTextOnLine(lineStart);
         return { type: 'Heading', level, text, line: lineStart };
     }
 
     function parseListLine() {
         const t = advance();
         const bullet = t.kind;
-        let text = null;
-        const p = peek();
-        if (p.kind === 'LITERAL') {
-            advance();
-            text = p.lexeme.trim();
-        }
+        const text = readTextOnLine(t.line);
         return { type: 'ListItem', bullet, text, line: t.line };
     }
 
@@ -175,18 +185,13 @@ export function parseTokens(tokens) {
         }
         if (next.kind === 'LPAREN') {
             advance();
-            const t = peek();
-            let inner = null;
-            if (t.kind === 'LITERAL' || t.kind === 'MACRO_ID') {
-                advance();
-                inner = t.lexeme.trim();
-            }
+            const inner = readTextUntil('RPAREN');
             expect('RPAREN');
             return { type: 'KeywordBlock', keyword: kw, paren: inner, line: lineKw };
         }
-        if (next.kind === 'LITERAL') {
-            advance();
-            return { type: 'KeywordBlock', keyword: kw, text: next.lexeme.trim(), line: lineKw };
+        const text = readTextOnLine(lineKw);
+        if (text) {
+            return { type: 'KeywordBlock', keyword: kw, text, line: lineKw };
         }
         return { type: 'KeywordBlock', keyword: kw, line: lineKw };
     }

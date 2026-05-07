@@ -19,9 +19,9 @@ export const TOKEN_RULES = [
     { type: 'Símbolo Terminal', regex: /^[#\[\]\(\)]/ },
     {
         type: 'Literal',
-        /* Sin \\n\\r: un literal no cruza líneas (evita que # texto se coma el apply de la siguiente línea). */
+        /* Sin \\n\\r: un literal no cruza líneas. Sin guion ASCII (-) para que se tokenice como OP_MINUS. */
         regex:
-            /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ¿¡çÇ \t\.\,\"\'\@\&\-\?\!\_\u00B7\u2013\u2014]+/,
+            /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ¿¡çÇ \t\.\,\"\'\@\&\?\!\_\u00B7\u2013\u2014]+/,
     },
 ];
 
